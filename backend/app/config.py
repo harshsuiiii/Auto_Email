@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     max_attachment_mb: float = Field(default=10, gt=0)
     email_body_retention_days: int = Field(default=30, ge=1)
     default_timezone: str = "Asia/Kolkata"
+    default_meeting_minutes: int = Field(default=30, ge=5, le=480)
 
     # Dashboard auth
     admin_username: str = "admin"

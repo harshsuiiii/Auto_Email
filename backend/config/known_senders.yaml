@@ -1,0 +1,6 @@
+# Senders trusted for financial actions (auto-logging invoices under the limit).
+# A sender only counts as known when Gmail also reports the message as DMARC-authenticated.
+# Entries must match exactly; subdomains are not included.
+addresses:
+  - billing@acmecloud.in      # sample data used by `make seed`
+domains: []

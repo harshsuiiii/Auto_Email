@@ -1,0 +1,28 @@
+# MailPilot policy. Loaded and validated at startup; unknown keys are rejected.
+# The invoice limit, its currency and the kill switch come from env vars
+# (INVOICE_AUTO_LIMIT, INVOICE_AUTO_CURRENCY, AUTO_EXECUTE_ENABLED).
+version: 1
+
+# Every action type must have a base tier.
+base_tiers:
+  no_action: low
+  label_email: low
+  create_ticket: low
+  log_invoice_to_sheet: low
+  add_lead_to_crm: medium
+  create_calendar_hold: medium
+  create_reply_draft: medium
+
+thresholds:
+  # Any payload field below this confidence raises the action one tier.
+  min_field_confidence: 0.85
+  # Below this, the email is treated as "other": label only, flagged for review.
+  min_classification_confidence: 0.6
+  # Total heuristic weight at which an email counts as a suspected injection.
+  injection_score: 3
+
+# Actions that move financial data: unknown senders raise them one tier.
+financial_actions: [log_invoice_to_sheet]
+
+# Actions that still run when an injection is suspected. Everything else is blocked.
+allowed_when_injection_suspected: [label_email, no_action]
