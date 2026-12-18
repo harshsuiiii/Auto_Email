@@ -27,10 +27,11 @@ dependencies = [
     "bcrypt>=4.2",
     "itsdangerous>=2.2",
     "tzdata>=2024.2",
+    "groq>=1.7.0",
 ]
 
 [project.optional-dependencies]
-langfuse = ["langfuse>=2.50"]
+langfuse = ["langfuse>=2.50,<3"]
 
 [dependency-groups]
 dev = [
@@ -61,7 +62,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "C4", "PT"]
 ignore = ["S101", "B008", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S108", "S311", "E501", "RUF001"]
+"tests/**" = ["S105", "S106", "S108", "S311", "E501", "RUF001", "PT018"]
 "tests/conftest.py" = ["E402"]
 "scripts/seed_data.py" = ["E501", "RUF001"]
 "scripts/**" = ["S603", "S607"]

@@ -15,6 +15,11 @@ os.environ.update(
         "DATABASE_URL": TEST_DATABASE_URL,
         "ENVIRONMENT": "dev",
         "LLM_PROVIDER": "mock",
+        # Never let a developer's real key or model choice leak into tests.
+        "GROQ_API_KEY": "",
+        "ANTHROPIC_API_KEY": "",
+        "LLM_CLASSIFY_MODEL": "",
+        "LLM_DRAFT_MODEL": "",
         "EXECUTOR_MODE": "mock",
         "CRM_BACKEND": "local",
         "AUTO_EXECUTE_ENABLED": "true",

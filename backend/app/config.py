@@ -26,7 +26,16 @@ class LLMProviderName(StrEnum):
     """Which LLM provider implementation to use."""
 
     ANTHROPIC = "anthropic"
+    GROQ = "groq"
     MOCK = "mock"
+
+
+# (classification model, draft model) used when LLM_*_MODEL is blank.
+DEFAULT_MODELS: dict[LLMProviderName, tuple[str, str]] = {
+    LLMProviderName.ANTHROPIC: ("claude-haiku-5-5", "claude-sonnet-5-5"),
+    LLMProviderName.GROQ: ("openai/gpt-oss-120b", "openai/gpt-oss-120b"),
+    LLMProviderName.MOCK: ("mock-classifier", "mock-drafter"),
+}
 
 
 class ExecutorMode(StrEnum):
@@ -61,14 +70,17 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: LLMProviderName = LLMProviderName.MOCK
     anthropic_api_key: SecretStr | None = None
-    llm_classify_model: str = "claude-haiku-5-5"
-    llm_draft_model: str = "claude-sonnet-5-5"
+    groq_api_key: SecretStr | None = None
+    llm_classify_model: str = ""
+    llm_draft_model: str = ""
     llm_classify_effort: str = "low"
     llm_draft_effort: str = "medium"
     llm_classify_max_tokens: int = 4096
     llm_draft_max_tokens: int = 2048
     classify_prompt_version: str = "v1"
     draft_prompt_version: str = "v1"
+    llm_refusal_fallback: bool = True
+    reply_signature: str = "The MailPilot team"
     langfuse_enabled: bool = False
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
@@ -125,6 +137,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "anthropic_api_key",
+        "groq_api_key",
         "hubspot_private_app_token",
         "langfuse_public_key",
         "langfuse_secret_key",
@@ -138,6 +151,14 @@ class Settings(BaseSettings):
     def is_dev(self) -> bool:
         """True when running in the dev environment."""
         return self.environment == Environment.DEV
+
+    def classify_model_for(self, provider: LLMProviderName) -> str:
+        """Configured classification model, or the provider's default."""
+        return self.llm_classify_model or DEFAULT_MODELS[provider][0]
+
+    def draft_model_for(self, provider: LLMProviderName) -> str:
+        """Configured draft model, or the provider's default."""
+        return self.llm_draft_model or DEFAULT_MODELS[provider][1]
 
     def resolve_path(self, path: Path) -> Path:
         """Resolve a configured path; relative paths are relative to the backend directory."""
