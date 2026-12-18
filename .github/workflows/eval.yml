@@ -1,0 +1,56 @@
+name: Eval
+
+# Run on demand. The mock provider needs no secrets; the anthropic provider
+# needs the ANTHROPIC_API_KEY repository secret.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "LLM provider"
+        type: choice
+        options: [mock, anthropic]
+        default: mock
+      model:
+        description: "Classification model (blank = LLM_CLASSIFY_MODEL default)"
+        type: string
+        default: ""
+      prompt_version:
+        description: "Prompt version"
+        type: string
+        default: v1
+      limit:
+        description: "Max emails (0 = all)"
+        type: string
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - name: Run eval
+        # Inputs go through env vars, never interpolated into the script, to avoid injection.
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          PROMPT_VERSION: ${{ inputs.prompt_version }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -- --provider "$PROVIDER" --prompt-version "$PROMPT_VERSION" --limit "$LIMIT"
+          if [ -n "$MODEL" ]; then set -- "$@" --model "$MODEL"; fi
+          uv run python ../eval/runner.py "$@"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval/results/
