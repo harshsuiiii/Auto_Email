@@ -11,7 +11,7 @@ decides whether an action auto-runs, waits for a human, or is blocked.
 |---|---|---|
 | `api` | FastAPI | Dashboard JSON API, auth, CSRF, approvals, undo/retry |
 | `worker` | Celery | Runs the pipeline (`process_email`) and executors (`execute_action`) |
-| `beat` | Celery beat | Schedules Gmail polling (every `POLL_INTERVAL_SECONDS`) and body purging |
+| `beat` | Celery beat | Schedules Gmail polling (every `POLL_INTERVAL_SECONDS`), the sweep for lost work, and body purging |
 | `postgres` | PostgreSQL 16 | System of record: emails, classifications, actions, append-only audit log |
 | `redis` | Redis 7 | Celery broker / result backend |
 | `frontend` | Next.js (App Router) | Reviewer dashboard; proxies `/api/*` to the API so cookies stay first-party |
@@ -49,14 +49,14 @@ flowchart LR
 | `ingestion/` | Gmail client wrapper, history-API poller, dedupe, OAuth token loading. |
 | `parsing/` | HTML-to-text sanitizer, reply-chain splitter, PDF text extraction, truncation. |
 | `security/` | Invisible-character sanitizer, prompt-injection heuristics, evidence check. |
-| `llm/` | `LLMProvider` interface, Anthropic + mock providers, versioned prompts, `classify`, `draft`, cost table, `llm_calls` logging. |
+| `llm/` | `LLMProvider` interface, Anthropic, Groq and mock providers, versioned prompts, `classify`, `draft`, cost table, `llm_calls` logging. |
 | `proposals/` | Category -> candidate action mapping, payload builders (config + validated fields only), idempotency keys. |
 | `policy/` | `rules.yaml`, its Pydantic model, and the deterministic policy engine. |
 | `executors/` | One executor per action type (live + mock), registry, execution service (idempotency, retries, undo). |
 | `audit/` | `record_event()` — the only writer of `audit_events`. |
 | `workers/` | Celery app, beat schedule, tasks. |
 | `api/` | Routes, session auth, CSRF, login rate limiting. |
-| `pipeline.py` | Orchestrates one email end to end (used by the worker, the seed script and the eval runner). |
+| `pipeline/` | `analyze` (pure decision core, shared by the worker, seed script and eval runner), `process` (stores its result), `review` (approve, edit, reject, retry, reprocess), `retention` (body purge). |
 
 ## Data flow for a single email
 
@@ -130,6 +130,7 @@ stateDiagram-v2
     executing --> failed: after 3 attempts
     failed --> executing: manual retry
     executed --> undone: within 24h
+    failed --> rejected
 ```
 
 ## Folder structure
@@ -144,4 +145,4 @@ stateDiagram-v2
 └── .github/workflows/  ci.yml, eval.yml
 ```
 
-Deviations from the original brief are listed in the README ("Design notes").
+Design choices that are not obvious are listed in the README ("Design notes").

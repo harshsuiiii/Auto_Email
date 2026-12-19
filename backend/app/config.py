@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     # Google
     google_oauth_client_secrets_path: Path = Path("secrets/client_secret.json")
     google_token_path: Path = Path("secrets/google_token.json")
+    google_token_json: SecretStr | None = None
     gmail_watch_label: str = "INBOX"
     gmail_label_prefix: str = "MailPilot"
     poll_interval_seconds: int = Field(default=60, ge=10)
@@ -133,6 +134,15 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3000"]
     )
 
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg(cls, value: str) -> str:
+        """Hosting providers hand out URLs without the driver name."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -143,6 +153,7 @@ class Settings(BaseSettings):
     @field_validator(
         "anthropic_api_key",
         "groq_api_key",
+        "google_token_json",
         "hubspot_private_app_token",
         "langfuse_public_key",
         "langfuse_secret_key",

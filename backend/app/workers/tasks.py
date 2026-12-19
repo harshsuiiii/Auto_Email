@@ -16,7 +16,7 @@ from app.db.models import Email, ProposedAction
 from app.db.session import session_scope
 from app.executors.service import RUNNABLE, execute_action, recover_stuck_actions
 from app.ingestion.gmail_client import GmailClient
-from app.ingestion.google_auth import GoogleAuthError, build_service
+from app.ingestion.google_auth import GoogleAuthError, build_service, is_connected
 from app.ingestion.poller import LabelNotFoundError, poll_inbox
 from app.llm.factory import get_provider
 from app.pipeline.analyze import ReviewerInput
@@ -33,7 +33,7 @@ SWEEP_BATCH = 100
 def poll_inbox_task() -> None:
     """Fetch new Gmail messages and queue them for processing."""
     settings = get_settings()
-    if not settings.resolve_path(settings.google_token_path).is_file():
+    if not is_connected(settings):
         logger.debug("Gmail is not connected; skipping poll")
         return
     try:

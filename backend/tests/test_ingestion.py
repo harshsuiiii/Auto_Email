@@ -9,14 +9,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from google.auth.exceptions import RefreshError
+from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
-from app.db.enums import EmailStatus
+from app.config import ExecutorMode, get_settings
+from app.db.enums import ActionType, EmailStatus
 from app.db.models import AuditEvent, Email, SyncState
+from app.executors.base import ExecutorError
+from app.executors.registry import get_executor
 from app.ingestion import google_auth
 from app.ingestion.dedupe import store_email
 from app.ingestion.gmail_client import GmailClient, HistoryExpiredError
@@ -308,6 +311,42 @@ class TestGoogleCredentials:
         settings = self.write(tmp_path, "2020-01-01T00:00:00Z")
         assert load_credentials(settings).token == "new"
         assert json.loads(settings.google_token_path.read_text())["token"] == "new"
+
+    def test_token_from_the_environment(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refresh(self: Any, _: Any) -> None:
+            self.token = "new"
+
+        monkeypatch.setattr(google_auth.Credentials, "refresh", refresh)
+        stored = self.write(tmp_path, "2020-01-01T00:00:00Z").google_token_path.read_text()
+        missing = tmp_path / "none.json"
+        settings = SETTINGS.model_copy(
+            update={"google_token_json": SecretStr(stored), "google_token_path": missing}
+        )
+        assert load_credentials(settings).token == "new"
+        assert not missing.exists()
+
+    @pytest.mark.parametrize("stored", ["not json, token=abc", '{"token": "abc"}'])
+    def test_broken_token_is_not_repeated(self, stored: str) -> None:
+        settings = SETTINGS.model_copy(update={"google_token_json": SecretStr(stored)})
+        with pytest.raises(GoogleAuthError, match="not valid") as caught:
+            load_credentials(settings)
+        assert "abc" not in str(caught.value)
+
+    def test_network_error_can_be_retried(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refresh(self: Any, _: Any) -> None:
+            raise TransportError("offline")  # type: ignore[no-untyped-call]
+
+        monkeypatch.setattr(google_auth.Credentials, "refresh", refresh)
+        settings = self.write(tmp_path, "2020-01-01T00:00:00Z").model_copy(
+            update={"executor_mode": ExecutorMode.LIVE}
+        )
+        with pytest.raises(ExecutorError, match="could not reach") as caught:
+            get_executor(ActionType.LABEL_EMAIL, settings)
+        assert caught.value.retryable
 
     def test_revoked_token(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         def refresh(self: Any, _: Any) -> None:

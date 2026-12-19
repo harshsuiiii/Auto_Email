@@ -30,4 +30,5 @@ RUN uv sync --frozen --no-dev \
 USER mailpilot
 EXPOSE 8000
 # Override CMD per service: api (default), worker, beat. See docs/deployment.md.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# X-Forwarded-For is not trusted: anyone can send it, and the login limit counts per address.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -7,7 +7,7 @@ from typing import Any
 
 from app.config import CRMBackend, ExecutorMode, Settings
 from app.db.enums import ActionType
-from app.executors.base import Executor, ExecutorError
+from app.executors.base import Executor, ExecutorError, google_errors
 from app.executors.calendar import CalendarExecutor
 from app.executors.crm_hubspot import HubSpotExecutor, build_hubspot_client
 from app.executors.crm_local import LocalCRMExecutor
@@ -17,7 +17,7 @@ from app.executors.mocks import MockExecutor, NoActionExecutor
 from app.executors.sheets import SheetsExecutor
 from app.executors.tickets import TicketExecutor
 from app.ingestion.gmail_client import GmailClient
-from app.ingestion.google_auth import GoogleAuthError, build_service
+from app.ingestion.google_auth import build_service
 
 type ExecutorFactory = Callable[[ActionType, Settings], Executor[Any]]
 
@@ -51,7 +51,5 @@ def get_executor(action_type: ActionType, settings: Settings) -> Executor[Any]:
         return LocalCRMExecutor()
     if settings.executor_mode is ExecutorMode.MOCK:
         return MockExecutor(action_type)
-    try:
+    with google_errors("Google"):
         return _live(action_type, settings)
-    except GoogleAuthError as exc:
-        raise ExecutorError(str(exc), retryable=False) from exc

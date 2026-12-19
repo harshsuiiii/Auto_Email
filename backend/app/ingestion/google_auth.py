@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from google.auth.exceptions import RefreshError
+from google.auth.exceptions import RefreshError, TransportError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -25,12 +26,25 @@ class GoogleAuthError(Exception):
     """No usable Google credentials; the user has to run the OAuth flow."""
 
 
+def is_connected(settings: Settings) -> bool:
+    """True when a Google token is configured."""
+    return bool(settings.google_token_json) or (
+        settings.resolve_path(settings.google_token_path).is_file()
+    )
+
+
 def load_credentials(settings: Settings) -> Credentials:
-    """Load the stored token, refreshing and re-saving it when expired."""
-    path = settings.resolve_path(settings.google_token_path)
-    if not path.is_file():
+    """Load the token, refreshing it when expired. A token from a file is saved again."""
+    if not is_connected(settings):
         raise GoogleAuthError("no Google token found; run `make google-auth`")
-    creds: Credentials = Credentials.from_authorized_user_file(str(path), SCOPES)
+    path = settings.resolve_path(settings.google_token_path)
+    from_env = settings.google_token_json
+    stored = from_env.get_secret_value() if from_env else path.read_text(encoding="utf-8")
+    try:
+        creds: Credentials = Credentials.from_authorized_user_info(json.loads(stored), SCOPES)
+    except ValueError:
+        # The parser's message can quote the token, so it is dropped here.
+        raise GoogleAuthError("the Google token is not valid; run `make google-auth`") from None
     if creds.valid:
         return creds
     if not creds.refresh_token:
@@ -39,7 +53,10 @@ def load_credentials(settings: Settings) -> Credentials:
         creds.refresh(Request())
     except RefreshError as exc:
         raise GoogleAuthError("Google token was revoked; run `make google-auth` again") from exc
-    path.write_text(creds.to_json(), encoding="utf-8")
+    except TransportError as exc:
+        raise ConnectionError("could not reach Google") from exc
+    if not from_env:
+        path.write_text(creds.to_json(), encoding="utf-8")
     return creds
 
 
