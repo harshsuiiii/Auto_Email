@@ -68,6 +68,7 @@ ignore = ["S101", "B008", "RUF012"]
 "scripts/**" = ["S603", "S607"]
 
 [tool.mypy]
+untyped_calls_exclude = ["google.oauth2"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]

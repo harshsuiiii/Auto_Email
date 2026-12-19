@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
@@ -82,6 +83,16 @@ class Email(Base):
     thread_id: Mapped[str | None] = mapped_column(String(255))
     from_address: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
     from_name: Mapped[str | None] = mapped_column(String(255))
+    sender_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+        doc="Gmail reported a DMARC pass for the From address.",
+    )
+    rfc_message_id: Mapped[str | None] = mapped_column(
+        String(998), doc="Message-ID header, used to thread reply drafts."
+    )
     to_addresses: Mapped[list[Any]] = mapped_column(JSONB, default=list, nullable=False)
     subject: Mapped[str] = mapped_column(Text, default="", nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -97,6 +108,12 @@ class Email(Base):
         pg_enum(EmailStatus, "email_status"), default=EmailStatus.NEW, nullable=False, index=True
     )
     error: Mapped[str | None] = mapped_column(Text)
+    needs_review: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False, index=True
+    )
+    review_reasons: Mapped[list[Any]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False
+    )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -144,6 +161,13 @@ class Classification(Base):
     evidence_failures: Mapped[list[Any]] = mapped_column(JSONB, default=list, nullable=False)
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     injection_reasons: Mapped[list[Any]] = mapped_column(JSONB, default=list, nullable=False)
+    reviewer_cleared: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+        doc="A reviewer reprocessed the email and cleared the injection flag.",
+    )
     model: Mapped[str] = mapped_column(String(100), nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(20), nullable=False)
     llm_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("llm_calls.id"))
