@@ -293,6 +293,12 @@ class TestDecisions:
         response = self.post(client, action, "edit-approve", payload={"title": "x"})
         assert response.status_code == 409
 
+    def test_payload_is_in_reading_order(self, client: TestClient, db: Session) -> None:
+        action = make_action(db, ActionType.CREATE_REPLY_DRAFT, ActionStatus.PENDING_APPROVAL)
+        db.expire(action)
+        item = client.get("/queue").json()["items"][0]
+        assert list(item["action"]["payload"]) == ["to", "thread_id", "subject", "body"]
+
     def test_empty_draft_cannot_be_approved(self, client: TestClient, db: Session) -> None:
         payload = {**PAYLOADS[ActionType.CREATE_REPLY_DRAFT], "body": " "}
         kind = ActionType.CREATE_REPLY_DRAFT

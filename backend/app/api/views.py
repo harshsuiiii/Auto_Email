@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db.models import Classification, Email, ProposedAction
 from app.executors.service import undo_deadline
-from app.schemas.actions import DESTINATION_FIELDS
-from app.schemas.api import ActionOut, ActionWithEmail, EmailSummary
+from app.schemas.actions import DESTINATION_FIELDS, PAYLOAD_MODELS
+from app.schemas.api import ActionOut, ActionWithEmail, ClassificationOut, EmailSummary
+from app.schemas.extraction import FIELDS_MODEL
 
 
 def latest_classifications(
@@ -39,9 +40,22 @@ def email_summary(email: Email, classification: Classification | None) -> EmailS
     return summary
 
 
+def _in_order(data: dict[str, Any], names: Iterable[str]) -> dict[str, Any]:
+    """Put keys in their natural reading order; PostgreSQL's jsonb does not keep it."""
+    return {name: data[name] for name in names if name in data} | data
+
+
+def classification_out(row: Classification) -> ClassificationOut:
+    """A classification with its fields in schema order."""
+    out = ClassificationOut.model_validate(row)
+    out.extracted = _in_order(out.extracted, FIELDS_MODEL[row.category].model_fields)
+    return out
+
+
 def action_out(session: Session, action: ProposedAction, settings: Settings) -> ActionOut:
     """An action with its locked fields and undo deadline."""
     out = ActionOut.model_validate(action)
+    out.payload = _in_order(out.payload, PAYLOAD_MODELS[action.action_type].model_fields)
     out.locked_fields = sorted(DESTINATION_FIELDS[action.action_type])
     out.undo_until = undo_deadline(session, action, settings)
     return out

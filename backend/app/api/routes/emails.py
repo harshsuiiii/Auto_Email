@@ -10,7 +10,13 @@ from sqlalchemy import func, or_, select
 
 from app.api.deps import DbDep, DispatcherDep, SettingsDep, UserDep
 from app.api.routes.actions import Limit, Offset
-from app.api.views import action_out, email_summary, latest_classifications, like_pattern
+from app.api.views import (
+    action_out,
+    classification_out,
+    email_summary,
+    latest_classifications,
+    like_pattern,
+)
 from app.db.enums import Category, EmailStatus
 from app.db.models import (
     ActionExecution,
@@ -25,7 +31,6 @@ from app.pipeline.review import mark_reviewed, request_reprocess
 from app.schemas.api import (
     ApprovalOut,
     AuditEventOut,
-    ClassificationOut,
     EmailDetail,
     EmailSummary,
     ExecutionOut,
@@ -114,9 +119,7 @@ def get_email(email_id: uuid.UUID, _: UserDep, db: DbDep, settings: SettingsDep)
         attachments=email.attachments_meta,
         body_purged_at=email.body_purged_at,
         error=email.error,
-        classification=(
-            ClassificationOut.model_validate(classification) if classification else None
-        ),
+        classification=classification_out(classification) if classification else None,
         actions=[action_out(db, action, settings) for action in actions],
         executions=[ExecutionOut.model_validate(row) for row in executions],
         approvals=[ApprovalOut.model_validate(row) for row in approvals],

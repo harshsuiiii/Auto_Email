@@ -37,3 +37,5 @@ Thumbs.db
 
 # Local data
 *.log
+# Real emails imported for labelling; never commit them
+eval/dataset/private/
