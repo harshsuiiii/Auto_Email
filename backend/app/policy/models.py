@@ -80,6 +80,8 @@ class PolicyInput(BaseModel):
     sender_known: bool = False
     injection_reasons: tuple[str, ...] = ()
     injection_suspected: bool = False
+    # The same kind of action already ran for this email with a different payload.
+    already_executed: bool = False
     # A reviewer has looked at the email and cleared the injection flag.
     reviewer_cleared: bool = False
 

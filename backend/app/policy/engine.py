@@ -63,6 +63,10 @@ def evaluate(data: PolicyInput, rules: PolicyRules, settings: Settings) -> Polic
                 f"amount {data.amount} {currency} is over the {limit} {currency} limit",
             )
 
+    if data.already_executed and action is not ActionType.LABEL_EMAIL:
+        tier = RiskTier.HIGH
+        fire("duplicate.already_executed", f"{action.value} already ran for this email")
+
     if tier is not RiskTier.LOW:
         return PolicyDecision(
             tier=tier, status=ActionStatus.PENDING_APPROVAL, rule_ids=rule_ids, reasons=reasons

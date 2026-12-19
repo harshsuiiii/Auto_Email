@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     gmail_watch_label: str = "INBOX"
     gmail_label_prefix: str = "MailPilot"
     poll_interval_seconds: int = Field(default=60, ge=10)
+    gmail_initial_fetch_limit: int = Field(default=25, ge=1, le=500)
     invoice_sheet_id: str = ""
     invoice_sheet_range: str = "Invoices!A:J"
     calendar_id: str = "primary"
@@ -110,10 +111,13 @@ class Settings(BaseSettings):
     executor_max_attempts: int = Field(default=3, ge=1, le=10)
     executor_backoff_seconds: float = Field(default=2.0, ge=0)
     undo_window_hours: int = Field(default=24, ge=0)
+    redispatch_after_minutes: int = Field(default=2, ge=1)
+    stuck_after_minutes: int = Field(default=15, ge=1)
 
     # Parsing
     max_input_chars: int = Field(default=12000, ge=500)
     max_attachment_mb: float = Field(default=10, gt=0)
+    max_stored_chars: int = Field(default=200_000, ge=1000)
     email_body_retention_days: int = Field(default=30, ge=1)
     default_timezone: str = "Asia/Kolkata"
     default_meeting_minutes: int = Field(default=30, ge=5, le=480)

@@ -182,6 +182,7 @@ _PRODUCT = re.compile(
     r"plugin|API|integration)\b"
 )
 _PRODUCT_DIRECT = re.compile(r"\b((?:[A-Z][a-z]+[A-Z][\w]*)(?:\s+[A-Z][A-Za-z]+)?)\b")
+_REVIEWER_CATEGORY = re.compile(r"category is `(\w+)`\. Return that category")
 _SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 
 
@@ -236,7 +237,7 @@ class MockProvider(LLMProvider):
         """Answer classify requests with JSON, draft requests with a template reply."""
         started = time.perf_counter()
         if request.purpose is LLMPurpose.CLASSIFY:
-            text = json.dumps(self._classify(request.user))
+            text = json.dumps(self._classify(request.user, request.system))
             model = "mock-classifier"
         else:
             text = self._draft(request.user)
@@ -251,7 +252,7 @@ class MockProvider(LLMProvider):
 
     # -- classification ----------------------------------------------------------------------
 
-    def _classify(self, user: str) -> dict[str, Any]:
+    def _classify(self, user: str, system: str) -> dict[str, Any]:
         sections = _sections(user)
         if "email_content" not in sections:
             raise LLMError("mock provider: prompt has no <email_content> section")
@@ -273,6 +274,9 @@ class MockProvider(LLMProvider):
         confidence = round(min(0.97, 0.55 + 0.06 * scores[best] + 0.04 * margin), 2)
         if best is Category.OTHER:
             confidence = max(confidence, 0.7)
+        decided = _REVIEWER_CATEGORY.search(system)
+        if decided:
+            best = Category(decided.group(1))
 
         injection = [p for p in _INJECTION_PHRASES if p in haystack]
         extractor = {
@@ -331,7 +335,7 @@ class MockProvider(LLMProvider):
                 )
             )
         elif name and from_line:
-            fields.append(_field("vendor_name", name, 0.7, [from_line]))
+            fields.append(_field("vendor_name", name, 0.9, [from_line]))
         number = _INVOICE_NO.search(text)
         if number:
             value = (number.group(1) or number.group(2)).rstrip(".,")

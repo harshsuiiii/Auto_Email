@@ -126,6 +126,13 @@ def test_reviewer_cleared_injection_never_runs_automatically(action: ActionType)
     assert decision.status is ActionStatus.PENDING_APPROVAL
 
 
+def test_action_that_already_ran_needs_approval() -> None:
+    decision = decide(ActionType.CREATE_TICKET, already_executed=True)
+    assert decision.tier is RiskTier.HIGH
+    assert "duplicate.already_executed" in decision.rule_ids
+    assert decide(ActionType.LABEL_EMAIL, already_executed=True).tier is RiskTier.LOW
+
+
 @pytest.mark.parametrize("action", list(ActionType))
 def test_kill_switch_forces_approval(action: ActionType) -> None:
     settings = SETTINGS.model_copy(update={"auto_execute_enabled": False})

@@ -12,7 +12,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.db.enums import LLMPurpose
+from app.db.enums import Category, LLMPurpose
 from app.llm.calls import LLMCallRecord
 from app.llm.prompts import load_prompt
 from app.llm.provider import LLMError, LLMInvalidOutputError, LLMProvider, LLMRequest
@@ -90,9 +90,18 @@ def render_email_block(inp: ClassifierInput, max_chars: int) -> tuple[str, bool]
     return "\n".join(parts), truncated
 
 
-def _parse(text: str, default_tz: str) -> ClassificationResult:
+def _parse(text: str, default_tz: str, required: Category | None) -> ClassificationResult:
     output = LLMClassificationOutput.model_validate(json.loads(text))
+    if required and output.category is not required:
+        raise ValueError(f"category must be {required.value}, as decided by the reviewer")
     return to_classification(output, default_tz)
+
+
+def _reviewer_note(category: Category) -> str:
+    return (
+        "\n\n# Reviewer decision\n\nA person at MailPilot has read this email and decided its "
+        f"category is `{category.value}`. Return that category and extract its fields."
+    )
 
 
 def _retry_prompt(email_block: str, error: str) -> str:
@@ -109,15 +118,19 @@ def classify_email(
     *,
     model: str | None = None,
     prompt_version: str | None = None,
+    reviewer_category: Category | None = None,
 ) -> ClassifyOutcome:
     """Classify and extract. Retries once on a schema error, then gives up.
 
     The returned result has already passed the evidence check (failing fields are
     nulled). Every provider call is returned in `calls` for persistence.
+    `reviewer_category` is a human decision the model has to follow.
     """
     version = prompt_version or settings.classify_prompt_version
     model_name = model or settings.classify_model_for(provider.name)
     system = load_prompt("classify", version)
+    if reviewer_category:
+        system += _reviewer_note(reviewer_category)
     email_block, truncated = render_email_block(inp, settings.max_input_chars)
     outcome = ClassifyOutcome(
         result=None,
@@ -159,7 +172,7 @@ def classify_email(
             return outcome
         outcome.model = response.model
         try:
-            result = _parse(response.text, settings.default_timezone)
+            result = _parse(response.text, settings.default_timezone, reviewer_category)
         except (ValidationError, ValueError) as exc:
             # json.JSONDecodeError is a ValueError subclass.
             error = str(exc)[:1000]

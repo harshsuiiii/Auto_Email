@@ -9,6 +9,7 @@ SEED_EMAILS: list[dict[str, Any]] = [
         "gmail_message_id": "seed-invoice-001",
         "thread_id": "seed-thread-001",
         "from_address": "billing@acmecloud.in",
+        "sender_verified": True,
         "from_name": "Acme Cloud Billing",
         "to_addresses": ["accounts@mailpilot.test"],
         "subject": "Invoice INV-2024-0457 for November services",

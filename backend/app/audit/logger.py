@@ -23,6 +23,7 @@ class EventType:
     EMAIL_CLASSIFIED = "email.classified"
     EMAIL_FAILED = "email.failed"
     EMAIL_REPROCESS = "email.reprocess_requested"
+    EMAIL_REVIEWED = "email.reviewed"
     EMAIL_BODY_PURGED = "email.body_purged"
     INJECTION_FLAGGED = "injection.flagged"
     EVIDENCE_REJECTED = "evidence.rejected"

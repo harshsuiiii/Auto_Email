@@ -264,7 +264,13 @@ def _attempt(
     except ExecutorError as exc:
         error = exc
     except Exception as exc:  # a bug must not leave the action stuck in "executing"
-        logger.exception("unexpected error in executor for action %s", action.id)
+        # The message may quote the payload, so it is only logged at DEBUG.
+        logger.error(
+            "unexpected %s in executor for action %s",
+            type(exc).__name__,
+            action.id,
+            exc_info=logger.isEnabledFor(logging.DEBUG),
+        )
         error = ExecutorError(f"unexpected {type(exc).__name__}", retryable=False)
     row.error = str(error) if error else None
     row.finished_at = datetime.now(UTC)

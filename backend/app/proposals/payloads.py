@@ -138,7 +138,9 @@ def _hold(result: MeetingClassification, ctx: EmailContext, settings: Settings) 
     return Candidate(ActionType.CREATE_CALENDAR_HOLD, payload, _confidences(f, ("proposed_times",)))
 
 
-def _draft(ctx: EmailContext, body: str) -> Candidate:
+def _draft(ctx: EmailContext, body: str) -> Candidate | None:
+    if not ctx.from_address:
+        return None  # no usable From header, so nobody to address the draft to
     payload = ReplyDraftPayload(
         to=ctx.from_address,
         thread_id=ctx.thread_id,
