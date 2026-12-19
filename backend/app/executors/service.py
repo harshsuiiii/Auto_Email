@@ -15,6 +15,7 @@ from app.audit.logger import EventType, record_event
 from app.config import Settings
 from app.db.enums import ActionStatus, AuditActor, ExecutionOperation, ExecutionStatus
 from app.db.models import ActionExecution, Email, ProposedAction
+from app.errors import NotFoundError
 from app.executors.base import ExecutionContext, ExecutionResult, ExecutorError
 from app.executors.registry import ExecutorFactory, get_executor
 from app.schemas.actions import validate_payload
@@ -37,7 +38,7 @@ def lock_action(session: Session, action_id: uuid.UUID) -> ProposedAction:
         .execution_options(populate_existing=True)
     )
     if action is None:
-        raise LookupError(f"action {action_id} not found")
+        raise NotFoundError(f"action {action_id} not found")
     return action
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Iterator
 
 # Test configuration must be in place before any `app` module reads settings.
@@ -42,6 +43,15 @@ from sqlalchemy.orm import Session
 
 from alembic import command
 from app.config import BACKEND_DIR, get_settings
+
+# Importing the PDF libraries under the coverage tracer takes minutes instead of seconds.
+# They are not measured anyway, so load them with tracing paused.
+_tracer = sys.gettrace()
+sys.settrace(None)
+import pdfplumber  # noqa: F401
+import pypdf  # noqa: F401
+
+sys.settrace(_tracer)
 
 
 def _ensure_database(url: str) -> None:

@@ -15,6 +15,7 @@ from app.audit.logger import EventType, record_event
 from app.config import Settings
 from app.db.enums import ActionStatus, ActionType, AuditActor, EmailStatus, LLMPurpose
 from app.db.models import Classification, Email, ProposedAction
+from app.errors import NotFoundError
 from app.llm.calls import persist_call
 from app.llm.provider import LLMError, LLMProvider
 from app.pipeline.analyze import Analysis, EmailFacts, Proposal, ReviewerInput, analyze
@@ -88,7 +89,7 @@ def lock_email(session: Session, email_id: uuid.UUID) -> Email:
         .execution_options(populate_existing=True)
     )
     if email is None:
-        raise LookupError(f"email {email_id} not found")
+        raise NotFoundError(f"email {email_id} not found")
     return email
 
 
