@@ -2,6 +2,7 @@
 .DEFAULT_GOAL := help
 BACKEND := backend
 FRONTEND := frontend
+PROVIDER ?= anthropic
 UV := cd $(BACKEND) && uv run
 
 .PHONY: help setup dev down infra migrate seed test test-backend test-frontend lint format typecheck eval eval-real hash-password google-auth clean
@@ -35,15 +36,15 @@ test: test-backend test-frontend ## Run all tests
 test-backend: ## Backend tests with coverage (needs `make infra`)
 	$(UV) pytest --cov --cov-report=term-missing
 
-test-frontend: ## Frontend type-check + lint
-	cd $(FRONTEND) && npm run lint && npm run typecheck
+test-frontend: ## Frontend unit tests
+	cd $(FRONTEND) && npm test
 
 lint: ## Lint + format check (ruff, eslint, prettier)
-	$(UV) ruff check . && $(UV) ruff format --check .
+	$(UV) ruff check . ../eval && uv run ruff format --check . ../eval
 	cd $(FRONTEND) && npm run lint && npm run format:check
 
 format: ## Auto-format backend and frontend
-	$(UV) ruff check --fix . && $(UV) ruff format .
+	$(UV) ruff check --fix . ../eval && uv run ruff format . ../eval
 	cd $(FRONTEND) && npm run format
 
 typecheck: ## mypy + tsc
@@ -53,8 +54,8 @@ typecheck: ## mypy + tsc
 eval: ## Run the evaluation suite with the mock provider (no credentials)
 	$(UV) python ../eval/runner.py --provider mock
 
-eval-real: ## Run the evaluation suite against the real Anthropic provider
-	$(UV) python ../eval/runner.py --provider anthropic
+eval-real: ## Run the evaluation suite against a real model (PROVIDER=anthropic or groq)
+	$(UV) python ../eval/runner.py --provider $(PROVIDER)
 
 hash-password: ## Print a bcrypt hash for ADMIN_PASSWORD_HASH
 	$(UV) python -m scripts.hash_password

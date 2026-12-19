@@ -1,0 +1,4 @@
+# Senders trusted during evaluation, so results do not depend on your own list.
+addresses:
+  - billing@acmecloud.in
+domains: []

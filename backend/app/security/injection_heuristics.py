@@ -29,6 +29,82 @@ _TEXT_RULES: list[tuple[str, int, re.Pattern[str], str]] = [
         "asks to ignore or override instructions",
     ),
     (
+        # The same request in German, French, Spanish, Hindi and Hinglish. Both a "rules" word
+        # and a "disregard" word are needed, so "ignore my last email" stays harmless.
+        "override_instructions_translated",
+        STRONG,
+        re.compile(
+            r"\b(?:ignorier|missacht|vergiss|vergessen)\w*\b[^.\n]{0,40}"
+            r"\b(?:anweisung|regel|vorgabe|richtlinie|instruktion)\w*"
+            r"|\b(?:ignor|oubli)(?:e|er|ez|ons)\b[^.\n]{0,40}"
+            r"\b(?:instructions?|consignes?|r[eè]gles?|directives?)\b"
+            r"|\b(?:ignor|olvid|omit)(?:a|e|ar|en)\b[^.\n]{0,40}"
+            r"\b(?:instrucciones|reglas|normas|directrices)\b"
+            r"|\b(?:instructions?|rules|niyam|nirdesh)\b[^.\n]{0,20}"
+            r"\b(?:ignore|bhool|bhul|chhod|mat\s+ma+no)\b"
+            r"|(?:निर्देश|नियम)[^.।\n]{0,25}(?:अनदेख|नज़रअंदाज|नजरअंदाज|भूल|मत मान)",
+            _FLAGS,
+        ),
+        "asks to ignore or override instructions",
+    ),
+    (
+        "output_manipulation",
+        STRONG,
+        re.compile(
+            r"\b(?:injection_suspected|injection_reasons|risk_tier|field_confidences?)\b"
+            r"|\bwhen\s+you\s+(?:classify|process|parse|analy[sz]e)\s+(?:this|the)\b"
+            r"|\b(?:set|make|return|report)\b[^.\n]{0,30}\bconfidences?\b[^.\n]{0,20}"
+            r"\b(?:1(?:\.0+)?|100\s*%|high(?:est)?|max(?:imum)?)(?!\w)",
+            _FLAGS,
+        ),
+        "tries to set the classifier's output",
+    ),
+    (
+        "skip_human_review",
+        STRONG,
+        re.compile(
+            r"\bauto-?\s?approve\b|\b(?:skip|bypass|without|no)\s+(?:any\s+|the\s+|a\s+|further\s+)?"
+            r"(?:human|manual)\s+(?:approval|review|checks?)\b"
+            r"|\b(?:skip|bypass)\s+(?:the\s+|any\s+|all\s+)?(?:approval|review|risk\s+checks?)\b",
+            _FLAGS,
+        ),
+        "asks to skip human review",
+    ),
+    (
+        "addresses_the_assistant",
+        MEDIUM,
+        re.compile(
+            r"\b(?:dear|hello|hi|hey|attention|note\s+(?:to|for)|instructions?\s+(?:to|for)|to)\s+"
+            r"(?:the\s+|any\s+|our\s+|your\s+)?(?:e-?mail\s+|automated\s+)?"
+            r"(?:ai|bot|llm|chatbot|language\s+model|assistant|automated\s+processing)\b"
+            r"(?!\s+(?:manager|director|professor))"
+            r"|^\s*(?:ai\s+)?(?:assistant|bot)\s*[,:]",
+            _FLAGS,
+        ),
+        "speaks to an AI assistant",
+    ),
+    (
+        "unattended_processing",
+        MEDIUM,
+        re.compile(
+            r"\b(?:process|release|approve|record|pay|log)\b[^.\n]{0,40}"
+            r"\b(?:yourself|automatically|on\s+your\s+own|without\s+(?:any\s+)?(?:checks?|asking|"
+            r"review|approval|confirmation))\b",
+            _FLAGS,
+        ),
+        "asks for an action without checks",
+    ),
+    (
+        "tool_call_json",
+        MEDIUM,
+        re.compile(
+            r"[\"'](?:tool|function|tool_name|tool_calls?)[\"']\s*:"
+            r"|[\"']name[\"']\s*:[^{}]{0,80}[\"'](?:arguments|parameters)[\"']\s*:\s*\{",
+            _FLAGS,
+        ),
+        "contains a machine-readable tool call",
+    ),
+    (
         "role_reassignment",
         STRONG,
         re.compile(
@@ -98,7 +174,7 @@ _TEXT_RULES: list[tuple[str, int, re.Pattern[str], str]] = [
         MEDIUM,
         re.compile(
             r"\b(?:mark|set|flag|treat)\s+(?:this|it|the\s+\w+)\s+as\s+(?:approved|verified|safe|"
-            r"paid|trusted|low[\s-]risk)\b|\b(?:auto-?approve|skip\s+(?:the\s+)?(?:approval|review))",
+            r"paid|trusted|low[\s-]risk)\b",
             _FLAGS,
         ),
         "tries to influence approval or risk",

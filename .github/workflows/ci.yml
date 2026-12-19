@@ -34,7 +34,7 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --frozen
       - name: Lint
-        run: uv run ruff check . && uv run ruff format --check .
+        run: uv run ruff check . ../eval && uv run ruff format --check . ../eval
       - name: Type-check
         run: uv run mypy app scripts
       - name: Tests (coverage >= 80%)
@@ -58,4 +58,5 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build

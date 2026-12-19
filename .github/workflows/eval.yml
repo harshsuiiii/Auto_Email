@@ -1,14 +1,14 @@
 name: Eval
 
-# Run on demand. The mock provider needs no secrets; the anthropic provider
-# needs the ANTHROPIC_API_KEY repository secret.
+# Run on demand. The mock provider needs no secrets; the others need
+# the ANTHROPIC_API_KEY or GROQ_API_KEY repository secret.
 on:
   workflow_dispatch:
     inputs:
       provider:
         description: "LLM provider"
         type: choice
-        options: [mock, anthropic]
+        options: [mock, anthropic, groq]
         default: mock
       model:
         description: "Classification model (blank = LLM_CLASSIFY_MODEL default)"
@@ -34,6 +34,7 @@ jobs:
         working-directory: backend
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
