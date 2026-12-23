@@ -20,10 +20,11 @@ from app.db.enums import (
 from app.db.models import Approval, Classification, Email, ProposedAction
 from app.executors.service import ActionStateError, lock_action
 from app.pipeline.analyze import ReviewerInput, is_known_sender, policy_input
+from app.pipeline.duplicates import find_duplicate_invoice
 from app.pipeline.process import lock_email
 from app.policy.engine import evaluate
 from app.policy.models import rules_for
-from app.schemas.actions import apply_edits, validate_payload
+from app.schemas.actions import InvoiceSheetPayload, apply_edits, validate_payload
 
 _REJECTABLE = frozenset({ActionStatus.PENDING_APPROVAL, ActionStatus.BLOCKED, ActionStatus.FAILED})
 
@@ -69,15 +70,22 @@ def edit_and_approve(
     _require_draft_text(action.action_type, edited)
     email = session.get_one(Email, action.email_id)
     classification = session.get_one(Classification, action.classification_id)
+    payload = validate_payload(action.action_type, edited)
+    duplicate = (
+        find_duplicate_invoice(session, email.id, email.from_address, payload)
+        if isinstance(payload, InvoiceSheetPayload)
+        else None
+    )
     decision = evaluate(
         policy_input(
             action.action_type,
-            validate_payload(action.action_type, edited),
+            payload,
             field_confidences={},  # a person has just checked the values
             sender_known=is_known_sender(email.from_address, email.sender_verified, settings),
             injection_suspected=classification.injection_suspected,
             injection_reasons=classification.injection_reasons,
             reviewer_cleared=classification.reviewer_cleared,
+            duplicate_invoice=duplicate,
         ),
         rules_for(settings),
         settings,

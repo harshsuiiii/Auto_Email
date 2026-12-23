@@ -19,6 +19,8 @@ from app.errors import NotFoundError
 from app.llm.calls import persist_call
 from app.llm.provider import LLMError, LLMProvider
 from app.pipeline.analyze import Analysis, EmailFacts, Proposal, ReviewerInput, analyze
+from app.pipeline.duplicates import find_duplicate_invoice, lock_invoice_number
+from app.schemas.actions import InvoiceSheetPayload
 from app.schemas.extraction import ClassificationResult
 
 logger = logging.getLogger(__name__)
@@ -61,9 +63,19 @@ def process_email(
         return []
 
     executed = frozenset(a.action_type for a in email_actions(session, email.id, _COMMITTED))
+
+    def find_duplicate(payload: InvoiceSheetPayload) -> str | None:
+        lock_invoice_number(session, payload)
+        return find_duplicate_invoice(session, email.id, email.from_address, payload)
+
     try:
         analysis = analyze(
-            get_provider(), _facts(email), settings, reviewer=reviewer, executed_types=executed
+            get_provider(),
+            _facts(email),
+            settings,
+            reviewer=reviewer,
+            executed_types=executed,
+            find_duplicate=find_duplicate,
         )
     except LLMError as exc:
         _fail(session, email, str(exc))

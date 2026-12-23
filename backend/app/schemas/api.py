@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.alerts import AlertKind
 from app.db.enums import (
     ActionStatus,
     ActionType,
@@ -228,6 +229,14 @@ class Metrics(BaseModel):
     daily: list[DailyMetrics]
 
 
+class AlertOut(BaseModel):
+    """A current problem."""
+
+    kind: AlertKind
+    message: str
+    since: datetime | None
+
+
 class PolicySettings(BaseModel):
     """Read-only view of the active policy and runtime mode."""
 
@@ -241,6 +250,7 @@ class PolicySettings(BaseModel):
     invoice_auto_currency: str
     undo_window_hours: int
     email_body_retention_days: int
+    alert_webhook_configured: bool
     base_tiers: dict[ActionType, RiskTier]
     thresholds: dict[str, float]
     financial_actions: list[ActionType]

@@ -53,10 +53,11 @@ flowchart LR
 | `proposals/` | Category -> candidate action mapping, payload builders (config + validated fields only), idempotency keys. |
 | `policy/` | `rules.yaml`, its Pydantic model, and the deterministic policy engine. |
 | `executors/` | One executor per action type (live + mock), registry, execution service (idempotency, retries, undo). |
+| `alerts.py` | Works out current problems (silent worker, failing Gmail polling, failed work) and posts new ones to an optional webhook. |
 | `audit/` | `record_event()` — the only writer of `audit_events`. |
 | `workers/` | Celery app, beat schedule, tasks. |
 | `api/` | Routes, session auth, CSRF, login rate limiting. |
-| `pipeline/` | `analyze` (pure decision core, shared by the worker, seed script and eval runner), `process` (stores its result), `review` (approve, edit, reject, retry, reprocess), `retention` (body purge). |
+| `pipeline/` | `analyze` (pure decision core, shared by the worker, seed script and eval runner), `process` (stores its result), `duplicates` (the same invoice in another email), `review` (approve, edit, reject, retry, reprocess), `retention` (body purge). |
 
 ## Data flow for a single email
 

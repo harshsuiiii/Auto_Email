@@ -59,6 +59,7 @@ class Settings(BaseSettings):
         env_file=(REPO_DIR / ".env", BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,  # a rejected value can be a secret
     )
 
     environment: Environment = Environment.DEV
@@ -115,6 +116,11 @@ class Settings(BaseSettings):
     redispatch_after_minutes: int = Field(default=2, ge=1)
     stuck_after_minutes: int = Field(default=15, ge=1)
 
+    # Alerts
+    alert_webhook_url: SecretStr | None = None
+    alert_after_minutes: int = Field(default=10, ge=2)
+    alert_cooldown_minutes: int = Field(default=60, ge=1)
+
     # Parsing
     max_input_chars: int = Field(default=12000, ge=500)
     max_attachment_mb: float = Field(default=10, gt=0)
@@ -133,6 +139,13 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:3000"]
     )
+
+    @field_validator("alert_webhook_url")
+    @classmethod
+    def _https_only(cls, value: SecretStr | None) -> SecretStr | None:
+        if value and not value.get_secret_value().startswith("https://"):
+            raise ValueError("must start with https://")
+        return value
 
     @field_validator("database_url")
     @classmethod
@@ -153,6 +166,7 @@ class Settings(BaseSettings):
     @field_validator(
         "anthropic_api_key",
         "groq_api_key",
+        "alert_webhook_url",
         "google_token_json",
         "hubspot_private_app_token",
         "langfuse_public_key",

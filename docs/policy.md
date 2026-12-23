@@ -40,6 +40,7 @@ Rules are applied in this order. They can raise the tier but never lower it.
 | `invoice.other_currency` | The currency is missing or differs from `INVOICE_AUTO_CURRENCY` | high |
 | `invoice.over_limit` | The amount is above `INVOICE_AUTO_LIMIT` | high |
 | `duplicate.already_executed` | This kind of action already ran for this email (after reprocessing) | high |
+| `duplicate.same_invoice` | Another email already brought this invoice: same number, and the same sender, vendor or amount | high |
 | `injection.reviewer_cleared` | You marked a flagged email as harmless | at least medium |
 | `kill_switch.auto_execute_disabled` | `AUTO_EXECUTE_ENABLED=false` | waits for approval |
 

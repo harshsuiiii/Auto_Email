@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError as DatabaseError
 from sqlalchemy.orm import Session
 
+from app.alerts import record_heartbeat
 from app.api.deps import CeleryDispatcher, get_db, get_dispatcher
 from app.config import Environment, get_settings
 from app.db.enums import (
@@ -38,7 +39,7 @@ from tests.factories import PAYLOADS, event_types, make_action, make_classificat
 
 SETTINGS = get_settings()
 PASSWORD = "test-password"
-PUBLIC = {("POST", "/auth/login"), ("GET", "/health")}
+PUBLIC = {("POST", "/auth/login"), ("GET", "/health"), ("GET", "/health/worker")}
 
 
 @dataclass
@@ -191,6 +192,13 @@ class TestApp:
 
         app.dependency_overrides[get_db] = Broken
         assert anonymous.get("/health").status_code == 503
+
+    def test_worker_health_and_alerts(self, client: TestClient, db: Session) -> None:
+        assert client.get("/health/worker").status_code == 503
+        assert [alert["kind"] for alert in client.get("/alerts").json()] == ["worker_silent"]
+        record_heartbeat(db)
+        assert client.get("/health/worker").json() == {"status": "ok"}
+        assert client.get("/alerts").json() == []
 
     def test_cors_only_for_listed_origins(self, anonymous: TestClient) -> None:
         good = anonymous.get("/health", headers={"Origin": "http://localhost:3000"})

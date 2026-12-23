@@ -27,6 +27,7 @@ def policy(_: UserDep, settings: SettingsDep) -> PolicySettings:
         invoice_auto_currency=settings.invoice_auto_currency,
         undo_window_hours=settings.undo_window_hours,
         email_body_retention_days=settings.email_body_retention_days,
+        alert_webhook_configured=settings.alert_webhook_url is not None,
         base_tiers=rules.base_tiers,
         thresholds=rules.thresholds.model_dump(),
         financial_actions=rules.financial_actions,

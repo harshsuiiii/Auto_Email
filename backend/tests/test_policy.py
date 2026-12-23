@@ -133,6 +133,14 @@ def test_action_that_already_ran_needs_approval() -> None:
     assert decide(ActionType.LABEL_EMAIL, already_executed=True).tier is RiskTier.LOW
 
 
+def test_invoice_seen_in_another_email_needs_approval() -> None:
+    why = "invoice INV-1 was already logged"
+    decision = decide(ActionType.LOG_INVOICE_TO_SHEET, sender_known=True, duplicate_invoice=why)
+    assert (decision.tier, decision.status) == (RiskTier.HIGH, ActionStatus.PENDING_APPROVAL)
+    assert decision.rule_ids[-1] == "duplicate.same_invoice"
+    assert decision.reasons[-1] == why
+
+
 @pytest.mark.parametrize("action", list(ActionType))
 def test_kill_switch_forces_approval(action: ActionType) -> None:
     settings = SETTINGS.model_copy(update={"auto_execute_enabled": False})

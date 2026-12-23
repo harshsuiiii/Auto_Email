@@ -29,7 +29,7 @@ def poll_inbox(session: Session, client: GmailClient, settings: Settings) -> lis
     """
     label_id = client.resolve_label_id(settings.gmail_watch_label)
     if label_id is None:
-        raise LabelNotFoundError(settings.gmail_watch_label)
+        raise LabelNotFoundError(f"there is no label {settings.gmail_watch_label!r}")
     key = f"gmail_history_id:{label_id}"
     state = session.get(SyncState, key)
     message_ids: list[str] = []

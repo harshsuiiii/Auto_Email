@@ -33,7 +33,8 @@ On your own machine:
    `postgres://` or `postgresql://` works as it is.
 3. Create the api, worker and beat from the repository: root directory `backend`, Dockerfile build.
    The last stage, `prod`, is the default target. Set the commands from the table.
-4. Set the health check path of the api to `/health`.
+4. Set the health check path of the api to `/health`. Not `/health/worker`: that would restart the
+   api when the worker is down.
 5. Give all three the same variables:
 
 | Variable | Value |
@@ -45,6 +46,7 @@ On your own machine:
 | `EXECUTOR_MODE` | `mock` at first |
 | `AUTO_EXECUTE_ENABLED` | `false` at first |
 | `GOOGLE_TOKEN_JSON` | the whole content of `google_token.json`, stored as a secret |
+| `ALERT_WEBHOOK_URL` | optional: a Slack or Discord webhook for problems |
 | `INVOICE_SHEET_ID`, `CALENDAR_ID`, `CRM_BACKEND`, `HUBSPOT_PRIVATE_APP_TOKEN` | as needed |
 
 `ENVIRONMENT=prod` makes cookies HTTPS-only and refuses to start with the example secrets.
@@ -74,6 +76,12 @@ To host the dashboard with Docker instead, build `frontend/Dockerfile` with
 
 ## Operations
 
+- **Alerts**: the dashboard shows a banner when the worker is silent, Gmail cannot be read, or
+  emails or actions failed. With `ALERT_WEBHOOK_URL` set, the worker also posts these there, at
+  most once per hour for each kind of problem.
+- **Dead worker**: a stopped worker cannot report itself. Point an uptime monitor at
+  `/api/health/worker` on the dashboard's address. It answers 503 when the worker or beat has
+  been silent for `ALERT_AFTER_MINUTES`.
 - **Kill switch**: `AUTO_EXECUTE_ENABLED=false`, then restart the api and worker.
 - **Updates**: migrations run when the api starts. Back up the database first.
 - **Google token stops working**: the worker logs `Gmail poll failed`. Run `make google-auth`

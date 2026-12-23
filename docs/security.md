@@ -68,7 +68,8 @@ the thing that keeps you safe. Layers 6 to 8 are.
 - **Sessions** are signed cookies: `HttpOnly`, `SameSite=Strict`, `Secure` outside dev, 12 hours
   by default. They are stateless, so signing out clears the browser's cookie but does not cancel
   a stolen copy. Change `SESSION_SECRET` to end every session.
-- **Every route** except `/health` and `/auth/login` needs a session.
+- **Every route** except `/health`, `/health/worker` and `/auth/login` needs a session. The health
+  routes only say whether the database and the worker are up.
 - **CSRF**: every state-changing request needs the token that is sealed in the session.
 - **Login limit**: 5 failed attempts per address in 5 minutes. `X-Forwarded-For` is ignored because
   anyone can send it. Behind a proxy, all visitors therefore share one limit, so someone who
@@ -92,6 +93,8 @@ the thing that keeps you safe. Layers 6 to 8 are.
   (including draft text) and audit log stay. Delete those yourself if you must not keep them.
 - **Logs** contain IDs and event names, not email bodies or secrets. Langfuse tracing is optional and
   receives only metadata.
+- **Alert webhook**: its address comes only from `ALERT_WEBHOOK_URL`, must be https and is never
+  logged. Messages hold counts and error names, not email content.
 - **Audit log**: a PostgreSQL trigger rejects updates and deletes. A database owner can still
   remove the trigger, so it protects against mistakes and application bugs, not against a hostile
   administrator.
@@ -103,7 +106,10 @@ earlier result instead of running again, and lock the row while they work. Where
 allows it, the external call is repeatable too: the calendar event has a fixed ID, sheet rows carry
 a key, and HubSpot rejects a second contact with the same address.
 
-The same invoice sent in two different emails counts as two emails and is logged twice.
+The same invoice in a second email, such as a reminder, waits for your approval instead of being
+logged again. The invoice number must match (ignoring case, spaces and punctuation), and so must the
+sender, the vendor or the amount. An invoice without a readable number cannot be matched. If you
+approve a copy, it is logged again.
 
 ## How this is checked
 

@@ -121,6 +121,7 @@ likely to change:
 | `AUTO_EXECUTE_ENABLED` | `true` | Kill switch: `false` sends everything to the queue |
 | `INVOICE_AUTO_LIMIT`, `INVOICE_AUTO_CURRENCY` | `50000`, `INR` | Larger invoices need approval |
 | `GMAIL_WATCH_LABEL` | `INBOX` | Which mail to read |
+| `ALERT_WEBHOOK_URL` | empty | Also post problems to Slack or Discord; the dashboard always shows them |
 | `EMAIL_BODY_RETENTION_DAYS` | `30` | When stored email text is deleted |
 | `DEFAULT_TIMEZONE` | `Asia/Kolkata` | For calendar holds |
 | `ADMIN_PASSWORD_HASH`, `SESSION_SECRET` | dev values | Must be replaced outside dev |
@@ -219,7 +220,7 @@ docs/       architecture, policy, security, deployment
 ## Limitations and ideas
 
 - One inbox and one user.
-- The same invoice in two different emails is logged twice.
+- A repeated invoice is recognised by its number, so a copy without a readable number is missed.
 - Scanned PDFs have no text, so nothing is extracted from them.
 - Signing out does not cancel a stolen session cookie. Changing `SESSION_SECRET` does.
 - Possible next steps: several inboxes, learning from your edits, better Hindi and Hinglish support, a

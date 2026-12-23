@@ -10,6 +10,12 @@ from googleapiclient.errors import HttpError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.alerts import (
+    record_heartbeat,
+    record_poll_failure,
+    record_poll_success,
+    send_new_alerts,
+)
 from app.config import Settings, get_settings
 from app.db.enums import Category, EmailStatus
 from app.db.models import Email, ProposedAction
@@ -35,19 +41,30 @@ def poll_inbox_task() -> None:
     settings = get_settings()
     if not is_connected(settings):
         logger.debug("Gmail is not connected; skipping poll")
+        with session_scope() as session:
+            record_poll_success(session)
         return
     try:
         client = GmailClient(build_service(settings, "gmail", "v1"))
         with session_scope() as session:
             email_ids = poll_inbox(session, client, settings)
+            record_poll_success(session)
     except (GoogleAuthError, LabelNotFoundError) as exc:
         logger.error("Gmail poll failed: %s", exc)
+        _poll_failed(str(exc), needs_action=True)
         return
-    except (HttpError, OSError) as exc:
+    except Exception as exc:  # whatever it is, polling has stopped and someone must hear of it
         logger.warning("Gmail poll failed, will try again: %s", type(exc).__name__)
+        status = f" {exc.resp.status}" if isinstance(exc, HttpError) else ""
+        _poll_failed(f"{type(exc).__name__}{status}", needs_action=False)
         return
     for email_id in email_ids:
         process_email_task.delay(str(email_id))
+
+
+def _poll_failed(error: str, *, needs_action: bool) -> None:
+    with session_scope() as session:
+        record_poll_failure(session, error, needs_action=needs_action)
 
 
 @celery_app.task(name="mailpilot.process_email")  # type: ignore[untyped-decorator]
@@ -74,9 +91,10 @@ def execute_action_task(action_id: str) -> None:
 
 @celery_app.task(name="mailpilot.sweep")  # type: ignore[untyped-decorator]
 def sweep_task() -> None:
-    """Re-queue work whose task was lost and fail work whose worker died."""
+    """Re-queue lost work, fail work whose worker died, and report problems."""
     settings = get_settings()
     with session_scope() as session:
+        record_heartbeat(session)
         stuck_after = timedelta(minutes=settings.stuck_after_minutes)
         recover_stuck_emails(session, stuck_after)
         recover_stuck_actions(session, stuck_after)
@@ -85,6 +103,8 @@ def sweep_task() -> None:
         process_email_task.delay(str(email_id))
     for action_id in action_ids:
         execute_action_task.delay(str(action_id))
+    with session_scope() as session:
+        send_new_alerts(session, settings)
 
 
 @celery_app.task(name="mailpilot.purge_old_bodies")  # type: ignore[untyped-decorator]

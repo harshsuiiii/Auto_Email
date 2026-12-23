@@ -48,6 +48,7 @@ export default function SettingsPage() {
                 ["Draft model", data.draft_model],
                 ["CRM", data.crm_backend],
                 ["Undo window", `${data.undo_window_hours} hours`],
+                ["Alert webhook", data.alert_webhook_configured ? "On" : "Off, dashboard only"],
                 ["Email text kept for", `${data.email_body_retention_days} days`],
               ]}
             />

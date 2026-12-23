@@ -40,6 +40,7 @@ class EventType:
     ACTION_RETRY = "action.retry_requested"
     ACTION_UNDONE = "action.undone"
     ACTION_UNDO_FAILED = "action.undo_failed"
+    ALERT_SENT = "alert.sent"
     AUTH_LOGIN = "auth.login"
     AUTH_LOGIN_FAILED = "auth.login_failed"
     AUTH_LOGOUT = "auth.logout"

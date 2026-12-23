@@ -142,6 +142,12 @@ export interface Metrics {
   daily: { day: string; emails: Partial<Record<Category, number>>; cost_usd: number }[];
 }
 
+export interface Alert {
+  kind: string;
+  message: string;
+  since: string | null;
+}
+
 export interface PolicySettings {
   auto_execute_enabled: boolean;
   executor_mode: "mock" | "live";
@@ -153,6 +159,7 @@ export interface PolicySettings {
   invoice_auto_currency: string;
   undo_window_hours: number;
   email_body_retention_days: number;
+  alert_webhook_configured: boolean;
   base_tiers: Record<ActionType, RiskTier>;
   thresholds: Record<string, number>;
   financial_actions: ActionType[];

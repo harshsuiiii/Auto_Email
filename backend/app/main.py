@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import actions, audit, auth, emails, health, metrics
+from app.api.routes import actions, alerts, audit, auth, emails, health, metrics
 from app.api.routes import settings as settings_routes
 from app.config import Settings, get_settings
 from app.errors import NotFoundError
@@ -46,7 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if settings.is_dev else None,
     )
-    for module in (health, auth, actions, emails, audit, metrics, settings_routes):
+    for module in (health, auth, alerts, actions, emails, audit, metrics, settings_routes):
         app.include_router(module.router)
     _add_error_handlers(app)
 

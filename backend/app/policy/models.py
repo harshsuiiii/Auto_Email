@@ -82,6 +82,8 @@ class PolicyInput(BaseModel):
     injection_suspected: bool = False
     # The same kind of action already ran for this email with a different payload.
     already_executed: bool = False
+    # Where the same invoice was seen before, if it came in another email too.
+    duplicate_invoice: str | None = None
     # A reviewer has looked at the email and cleared the injection flag.
     reviewer_cleared: bool = False
 

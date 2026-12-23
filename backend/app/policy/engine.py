@@ -67,6 +67,10 @@ def evaluate(data: PolicyInput, rules: PolicyRules, settings: Settings) -> Polic
         tier = RiskTier.HIGH
         fire("duplicate.already_executed", f"{action.value} already ran for this email")
 
+    if data.duplicate_invoice:
+        tier = RiskTier.HIGH
+        fire("duplicate.same_invoice", data.duplicate_invoice)
+
     if tier is not RiskTier.LOW:
         return PolicyDecision(
             tier=tier, status=ActionStatus.PENDING_APPROVAL, rule_ids=rule_ids, reasons=reasons

@@ -6,6 +6,7 @@ same code that runs in production.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -82,6 +83,7 @@ def policy_input(
     injection_reasons: list[str],
     reviewer_cleared: bool,
     already_executed: bool = False,
+    duplicate_invoice: str | None = None,
 ) -> PolicyInput:
     """Collect what the policy engine needs to know about one action."""
     invoice = payload if isinstance(payload, InvoiceSheetPayload) else None
@@ -95,6 +97,7 @@ def policy_input(
         injection_reasons=tuple(injection_reasons),
         reviewer_cleared=reviewer_cleared,
         already_executed=already_executed,
+        duplicate_invoice=duplicate_invoice,
     )
 
 
@@ -110,10 +113,15 @@ def analyze(
     *,
     reviewer: ReviewerInput | None = None,
     executed_types: frozenset[ActionType] = frozenset(),
+    find_duplicate: Callable[[InvoiceSheetPayload], str | None] | None = None,
     model: str | None = None,
     prompt_version: str | None = None,
 ) -> Analysis:
-    """Classify an email and decide what should happen with it."""
+    """Classify an email and decide what should happen with it.
+
+    `find_duplicate` looks for the same invoice in other emails. It is passed in because
+    this module does not touch the database.
+    """
     reviewer = reviewer or ReviewerInput()
     rules = rules_for(settings)
     model_input = ClassifierInput(
@@ -169,6 +177,12 @@ def analyze(
     context = EmailContext(facts.from_address, facts.subject, facts.thread_id)
     sender_known = is_known_sender(facts.from_address, facts.sender_verified, settings)
     for candidate in build_candidates(result, analysis.category, context, settings, draft_body):
+        payload = candidate.payload
+        duplicate = (
+            find_duplicate(payload)
+            if find_duplicate and isinstance(payload, InvoiceSheetPayload)
+            else None
+        )
         decision = evaluate(
             policy_input(
                 candidate.action_type,
@@ -179,6 +193,7 @@ def analyze(
                 injection_reasons=analysis.injection_reasons,
                 reviewer_cleared=reviewer.clear_injection,
                 already_executed=candidate.action_type in executed_types,
+                duplicate_invoice=duplicate,
             ),
             rules,
             settings,
