@@ -8,30 +8,70 @@ or draft a reply. Safe actions run by themselves. Risky ones wait for you. Every
 cannot pick an action, a recipient or a destination. There is no code to send, forward or delete
 email.
 
-<!-- Screenshots: add docs/images/queue.png, docs/images/email.png and docs/images/metrics.png here. -->
+![The approval queue](docs/images/queue.png)
 
-## Quick start
+**Contents:** [What it does](#what-it-does) · [Architecture](#architecture) · [Quick start](#quick-start) ·
+[Real model](#use-a-real-model) · [Connect Google](#connect-google) · [Configuration](#configuration) ·
+[Security](#security-in-short) · [Evaluation](#evaluation) · [Development](#development) ·
+[Limitations](#limitations-and-ideas)
 
-You need Docker. No accounts or keys: the default setup uses a mock model and mock actions.
+## What it does
 
-```sh
-make dev
+**Input:** new emails in one Gmail inbox: sender, subject, text and text-based PDF attachments.
+
+**Output:** a category, the extracted details, and actions that either run or wait for approval.
+
+| Email | Details extracted | Actions besides a Gmail label |
+|---|---|---|
+| Invoice | vendor, number, amount, dates, GST number | Row in a Google Sheet |
+| Support request | customer, product, problem, urgency | Ticket, reply draft |
+| Meeting request | topic, time, attendees | Tentative calendar hold, reply draft |
+| Sales lead | name, company, need, budget | Lead in HubSpot or the local database, reply draft |
+| Other | summary | None |
+
+It suits a small team or a freelancer who sorts invoices, support mail, meeting requests and
+leads by hand.
+
+- **Approval queue**: approve, edit or reject each risky action next to the original email.
+- **Undo** for 24 hours, and a **kill switch** that sends everything to the queue.
+- **Repeated invoices** in a second email are held for approval.
+- **Alerts** in the dashboard, and optionally in Slack or Discord, when something stops working.
+- **Audit log, metrics and cost** per email.
+
+**Status:** tested end to end with mock services and evaluated with a real Groq model. It has not
+yet been run against real Google or HubSpot accounts, so start in mock mode.
+
+| One email next to its proposals | Metrics |
+|---|---|
+| ![An email and its proposed actions](docs/images/email.png) | ![Activity, quality and cost](docs/images/metrics.png) |
+
+## Architecture
+
+```mermaid
+flowchart TB
+    You([Reviewer]) --> UI[Next.js dashboard]
+    UI -->|"/api proxy"| API[FastAPI]
+    API <--> DB[(PostgreSQL)]
+    API -->|queue jobs| Redis[(Redis)]
+    Beat[Celery beat] -->|"poll, sweep, purge"| Redis
+    Redis --> Worker[Celery worker: pipeline, policy, executors]
+    Worker <--> DB
+    Worker <-->|"new mail, labels, drafts"| Gmail[(Gmail)]
+    Worker <-->|"text in, JSON out"| LLM[Groq, Anthropic or mock model]
+    Worker --> Ext[(Sheets, Calendar, HubSpot)]
+    Worker -.->|optional alerts| Hook[Slack or Discord]
 ```
 
-Without `make` (for example on Windows), run:
+| Part | Technology | Job |
+|---|---|---|
+| Dashboard | Next.js, TypeScript, Tailwind CSS | Queue, emails, activity, audit log, metrics, settings |
+| API | Python 3.12, FastAPI, Pydantic v2 | Sign-in, reviewer decisions, data for the dashboard |
+| Worker | Celery | Reads mail, runs the pipeline, carries out actions |
+| Scheduler | Celery beat | Polls Gmail, recovers lost work, deletes old email text |
+| Database | PostgreSQL 16, SQLAlchemy 2, Alembic | Emails, actions, approvals and the append-only audit log |
+| Queue | Redis | Jobs waiting for the worker |
 
-```sh
-cp .env.example .env
-docker compose up --build
-```
-
-On Windows, keep the project **outside OneDrive** (for example `C:\dev\mailpilot`). OneDrive turns files
-into placeholders that Docker cannot read, and the build stops with `invalid file request`.
-
-Open http://localhost:3000 and sign in as `admin` with the password `mailpilot-dev`. Nine sample
-emails are already there, including two attacks.
-
-## How it works
+### How one email is handled
 
 ```mermaid
 flowchart LR
@@ -62,6 +102,29 @@ flowchart LR
 
 More: [architecture](docs/architecture.md), [policy](docs/policy.md), [security](docs/security.md),
 [deployment](docs/deployment.md).
+
+## Quick start
+
+You need Docker. No accounts or keys: the default setup uses a mock model and mock actions.
+
+```sh
+git clone https://github.com/harshsuiiii/Auto_Email.git
+cd Auto_Email
+make dev
+```
+
+Without `make` (for example on Windows), run:
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+On Windows, keep the project **outside OneDrive** (for example `C:\dev\mailpilot`). OneDrive turns files
+into placeholders that Docker cannot read, and the build stops with `invalid file request`.
+
+Open http://localhost:3000 and sign in as `admin` with the password `mailpilot-dev`. Nine sample
+emails are already there, including two attacks.
 
 ## Use a real model
 
@@ -202,10 +265,24 @@ and Redis.
 | `make migrate`, `make seed` | Database schema, sample emails |
 
 ```
-backend/    FastAPI app, Celery workers, migrations, tests
-frontend/   Next.js dashboard
-eval/       datasets, runner, results
-docs/       architecture, policy, security, deployment
+backend/
+  app/
+    ingestion/   Gmail client, polling, OAuth
+    parsing/     HTML, reply chains, PDF text
+    security/    clean-up, attack patterns, evidence check
+    llm/         providers, prompts, costs
+    proposals/   category to actions
+    policy/      rules.yaml and the policy engine
+    pipeline/    ties the steps together, reviews, retention
+    executors/   one class per action, live and mock
+    api/         routes, sign-in, CSRF
+    workers/     Celery tasks and schedule
+  alembic/       database migrations
+  tests/
+frontend/        Next.js dashboard
+eval/            datasets, runner, results
+docs/            architecture, policy, security, deployment
+.github/         CI and on-demand evaluation
 ```
 
 ## Design notes
