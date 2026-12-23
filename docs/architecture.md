@@ -79,8 +79,8 @@ sequenceDiagram
     P->>W: process_email(email_id)
     W->>W: sanitize HTML, strip invisible chars, split reply chain, PDF text, truncate
     W->>W: injection heuristics (pattern scan)
-    W->>L: classify_v1 prompt, email wrapped in <email_content>
-    L-->>W: JSON (validated by Pydantic; one retry on schema error)
+    W->>L: classify_v1 prompt, email wrapped in email_content tags
+    L-->>W: JSON (validated by Pydantic, one retry on schema error)
     W->>W: evidence check: drop fields whose span is not in the email
     W->>DB: classification + llm_call + audit email.classified (+ injection.flagged)
     W->>W: map category -> candidate actions, build payloads from config + validated fields
